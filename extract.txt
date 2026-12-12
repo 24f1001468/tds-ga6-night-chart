@@ -1,0 +1,18 @@
+Extraction method (reproducible agent instructions)
+
+Goal: read the exact daily revenue for every date code (D01, D02, ...) from the
+interactive GA6 chart and write report.json as
+{"assignment": "<ID shown on the chart>", "values": {"D01": 12345, ...}}.
+
+Steps the agent follows:
+1. Open the GA6 page in a signed-in browser and wait until the chart question says "Open now".
+2. Click "Open your chart" and note the assignment ID shown on the chart.
+3. Read every data point exactly (not by eye): inspect the chart's own data in the page
+   (DOM / SVG attributes / script data / tooltip text for each point) and collect
+   date code -> revenue, rounded to whole dollars.
+4. Check the count of date codes matches the number of points on the chart and that no
+   value is missing or duplicated.
+5. Write report.json, commit it together with README.md and extract.txt, and submit the
+   commit permalink to report.json.
+
+(The chart-specific script used for the open window is added below when the chart opens.)
