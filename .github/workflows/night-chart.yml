@@ -58,6 +58,88 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
+          export CLAUDE_CODE_OAUTH_TOKEN="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
+          python -c "from playwright.sync_api import sync_playwright as p; b=p().start().chromium.launch(); print('browser ok', b.version); b.close()"
+          claude -p "Reply with exactly: CLAUDE OK" --max-turns 1
+
+      - name: Solve with Claude
+        if: steps.watch.outputs.active == 'true'
+        timeout-minutes: 60
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          DEADLINE: ${{ steps.watch.outputs.deadline }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/work"
+          export CLAUDE_CODE_OAUTH_TOKEN="$(printf '%s' "$CLAUDE_CODE_OAUTH_TOKEN" | tr -d '[:space:]')"
+          export CHART_URL="$(python agent/ga6.py chart-url)"
+          claude -p "$(cat agent/PROMPT.md)" \
+            --allowedTools "Bash Read Write Edit Glob Grep" \
+            --max-turns 150 > "$RUNNER_TEMP/claude.txt" 2>&1 || echo "agent exited with an error"
+          tail -c 2000 "$RUNNER_TEMP/claude.txt"
+
+      - name: Submissions
+        if: always() && steps.watch.outputs.active == 'true'
+        run: cat "$RUNNER_TEMP/submissions.log" 2>/dev/null || echo "No submission was made."
+name: GA6 night chart
+
+# Watches GA6 for the "chart without a CSV" window and, when it opens, runs a Claude agent with a
+# headless browser to extract the values, publish report.json at a commit and submit the permalink.
+# Each run watches for ~50 minutes; a run is scheduled every 15 minutes and the concurrency group
+# queues the next one, so watching is continuous. Sign-in values live only in repository secrets.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "Minutes to watch"
+        default: "50"
+      selftest:
+        description: "Also test the agent tools (Claude sign-in + browser) now"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ga6-night-chart
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      GA6_EMAIL: ${{ secrets.GA6_EMAIL }}
+      GA6_QUIZSIGN: ${{ secrets.GA6_QUIZSIGN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Hide sign-in values in logs
+        run: python agent/ga6.py mask
+
+      - name: Watch GA6
+        id: watch
+        run: python agent/ga6.py watch "${{ github.event.inputs.minutes || '50' }}"
+
+      - name: Install agent tools
+        if: steps.watch.outputs.active == 'true' || github.event.inputs.selftest == 'true'
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          pip install --quiet playwright
+          python -m playwright install --with-deps chromium
+
+      - name: Self-test agent tools
+        if: github.event.inputs.selftest == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
           python -c "from playwright.sync_api import sync_playwright as p; b=p().start().chromium.launch(); print('browser ok', b.version); b.close()"
           claude -p "Reply with exactly: CLAUDE OK" --max-turns 1
 
