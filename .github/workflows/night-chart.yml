@@ -2,7 +2,7 @@ name: GA6 night chart
 
 # Watches GA6 for the "chart without a CSV" window and, when it opens, runs a Claude agent with a
 # headless browser to extract the values, publish report.json at a commit and submit the permalink.
-# Each run watches for ~50 minutes; a run is scheduled every 15 minutes and the concurrency group
+# Each run watches for ~120 minutes; a run is scheduled every 15 minutes and the concurrency group
 # queues the next one, so watching is continuous. Sign-in values live only in repository secrets.
 
 on:
@@ -12,7 +12,7 @@ on:
     inputs:
       minutes:
         description: "Minutes to watch"
-        default: "50"
+        default: "120"
       selftest:
         description: "Also test the agent tools (Claude sign-in + browser) now"
         type: boolean
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 200
     env:
       GA6_EMAIL: ${{ secrets.GA6_EMAIL }}
       GA6_QUIZSIGN: ${{ secrets.GA6_QUIZSIGN }}
@@ -44,7 +44,7 @@ jobs:
 
       - name: Watch GA6
         id: watch
-        run: python agent/ga6.py watch "${{ github.event.inputs.minutes || '50' }}"
+        run: python agent/ga6.py watch "${{ github.event.inputs.minutes || '120' }}"
 
       - name: Install agent tools
         if: steps.watch.outputs.active == 'true' || github.event.inputs.selftest == 'true'
