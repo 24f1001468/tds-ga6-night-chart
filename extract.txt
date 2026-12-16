@@ -1,19 +1,14 @@
-# Script: saves each point's digit image from the chart page, tiles them upscaled into all.png
-import os,re,base64,io
+import os,re,base64
 from playwright.sync_api import sync_playwright
-from PIL import Image
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page()
     pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(4000)
     h=pg.content()
-ims=re.findall(r'"label":"(D\d+)","bucket":\d+,"image":"data:image/png;base64,([A-Za-z0-9+/=]+)"',h)
-W=Image.new("RGB",(288*3,120*4),"white")
-for k,(l,b64) in enumerate(ims):
-    im=Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB").resize((288,99),Image.NEAREST)
-    W.paste(im,((k%3)*288,(k//3)*120+20))
-W.save("all.png")
+for l,d in re.findall(r'"label":"(D\d+)","bucket":\d+,"image":"data:image/png;base64,([^"]+)"',h):
+    open(f"{l}.png","wb").write(base64.b64decode(d))
 
-# Steps
-1. Open the chart; values exist only as PNG digit images embedded in the page (tooltip shows an image).
-2. Run the script, view all.png, read the 5 digits per date in order D01..D12.
-3. Sanity check against bucket heights (bucket*5k approx value). Write report.json.
+Steps:
+1. Open the chart; the page script embeds points with a label, a decoy "bucket" height, and a PNG image of the exact revenue digits.
+2. Run the script above to save each PNG (D01..D12).
+3. Upscale the images (nearest neighbour), stack them and read the 5-digit numbers visually.
+4. Write report.json with assignment ID and the 12 values; submit.
