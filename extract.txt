@@ -1,17 +1,19 @@
-Script (img.py): reads CHART_URL from env, loads page with Playwright, parses the inline
-`points` array (label + base64 PNG of digits), renders each PNG enlarged via set_content
-into a screenshot (os.environ["CHART_URL"] used only for goto), then digits read visually.
+# Script: saves each point's digit image from the chart page, tiles them upscaled into all.png
+import os,re,base64,io
+from playwright.sync_api import sync_playwright
+from PIL import Image
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page()
+    pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(4000)
+    h=pg.content()
+ims=re.findall(r'"label":"(D\d+)","bucket":\d+,"image":"data:image/png;base64,([A-Za-z0-9+/=]+)"',h)
+W=Image.new("RGB",(288*3,120*4),"white")
+for k,(l,b64) in enumerate(ims):
+    im=Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB").resize((288,99),Image.NEAREST)
+    W.paste(im,((k%3)*288,(k//3)*120+20))
+W.save("all.png")
 
-  import os,re,json
-  from playwright.sync_api import sync_playwright
-  with sync_playwright() as p:
-      b=p.chromium.launch(); pg=b.new_page()
-      pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(2000)
-      h=pg.content()
-      m=re.search(r'const \{type,points\}=(\{.*?\});\n',h,re.S)
-      pts=json.loads(m.group(1))["points"]
-      html="".join(f"<div>{x['label']} <img style='image-rendering:pixelated;width:288px' src='{x['image']}'></div>" for x in pts)
-      p2=b.new_page(); p2.set_content(html); p2.screenshot(path="all.png")
-
-Steps: 1) open chart; revenue values are rendered as digit images, not text. 2) extract the images,
-enlarge, read digits for D01-D12. 3) cross-check against plotted line heights. 4) write report.json.
+# Steps
+1. Open the chart; values exist only as PNG digit images embedded in the page (tooltip shows an image).
+2. Run the script, view all.png, read the 5 digits per date in order D01..D12.
+3. Sanity check against bucket heights (bucket*5k approx value). Write report.json.
