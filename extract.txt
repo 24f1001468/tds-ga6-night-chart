@@ -1,18 +1,14 @@
-Extraction method (reproducible agent instructions)
+import os, base64
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page()
+    pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(3000)
+    for i in range(1,13):
+        c=f"D{i:02d}"
+        pg.get_by_text(c,exact=True).first.click(); pg.wait_for_timeout(300)
+        s=pg.evaluate("document.querySelector('#tooltip img').src")
+        open(f"{c}.png","wb").write(base64.b64decode(s.split(',')[1]))
 
-Goal: read the exact daily revenue for every date code (D01, D02, ...) from the
-interactive GA6 chart and write report.json as
-{"assignment": "<ID shown on the chart>", "values": {"D01": 12345, ...}}.
-
-Steps the agent follows:
-1. Open the GA6 page in a signed-in browser and wait until the chart question says "Open now".
-2. Click "Open your chart" and note the assignment ID shown on the chart.
-3. Read every data point exactly (not by eye): inspect the chart's own data in the page
-   (DOM / SVG attributes / script data / tooltip text for each point) and collect
-   date code -> revenue, rounded to whole dollars.
-4. Check the count of date codes matches the number of points on the chart and that no
-   value is missing or duplicated.
-5. Write report.json, commit it together with README.md and extract.txt, and submit the
-   commit permalink to report.json.
-
-(The chart-specific script used for the open window is added below when the chart opens.)
+Steps: run the script; the tooltip shows revenue as a small pixel-font PNG of digits.
+Tile the 12 PNGs enlarged in one page, screenshot, read the digits visually.
+Assignment ID is in the page text. Write report.json with the 12 values.
