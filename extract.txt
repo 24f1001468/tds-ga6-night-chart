@@ -1,14 +1,12 @@
-import os,re,base64
+import os,re
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page()
     pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(4000)
-    h=pg.content()
-for l,d in re.findall(r'"label":"(D\d+)","bucket":\d+,"image":"data:image/png;base64,([^"]+)"',h):
-    open(f"{l}.png","wb").write(base64.b64decode(d))
+    html=pg.content()
+open("page.html","w").write(html)
+m=re.findall(r'"label":"(D\d+)".*?base64,([A-Za-z0-9+/=]+)',html)
+# render each PNG enlarged (image-rendering:pixelated) in a page, screenshot, read digits visually
 
-Steps:
-1. Open the chart; the page script embeds points with a label, a decoy "bucket" height, and a PNG image of the exact revenue digits.
-2. Run the script above to save each PNG (D01..D12).
-3. Upscale the images (nearest neighbour), stack them and read the 5-digit numbers visually.
-4. Write report.json with assignment ID and the 12 values; submit.
+Steps: open chart, extract the per-point base64 PNG images (tooltips show revenue as digit images),
+render them enlarged, read the digits for D01..D12, write report.json, submit.
