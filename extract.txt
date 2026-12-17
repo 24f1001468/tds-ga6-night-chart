@@ -1,12 +1,21 @@
-import os,re
+import os,re,json,base64
 from playwright.sync_api import sync_playwright
+from PIL import Image
 with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page()
-    pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(4000)
+    pg.goto(os.environ["CHART_URL"]); pg.wait_for_timeout(2000)
     html=pg.content()
-open("page.html","w").write(html)
-m=re.findall(r'"label":"(D\d+)".*?base64,([A-Za-z0-9+/=]+)',html)
-# render each PNG enlarged (image-rendering:pixelated) in a page, screenshot, read digits visually
+m=re.search(r'const \{type,points\}=(\{.*?\});\nconst canvas',html,re.S)
+pts=json.loads(m.group(1))["points"]
+W=Image.new("RGB",(96*4*3,33*3*3),"white")
+for i,q in enumerate(pts):
+    open(f"i{i}.png","wb").write(base64.b64decode(q["image"].split(",")[1]))
+    im=Image.open(f"i{i}.png").convert("RGB").resize((288,99))
+    W.paste(im,((i%4)*288,(i//4)*99))
+W.save("all.png")
 
-Steps: open chart, extract the per-point base64 PNG images (tooltips show revenue as digit images),
-render them enlarged, read the digits for D01..D12, write report.json, submit.
+# Steps
+1. Open CHART_URL (env var) with Playwright; the chart is a canvas, data is inline in a module script as {type,points}.
+2. Each point has label Dnn and a PNG image showing the exact revenue digits (no numeric data).
+3. Run the script above to dump the images, view the montage all.png, and transcribe the digits in order D01..D12.
+4. Write report.json with the assignment ID and values; submit with agent/ga6.py.
